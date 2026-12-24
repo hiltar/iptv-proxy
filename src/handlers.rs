@@ -3,7 +3,7 @@ use std::sync::{atomic::Ordering, Arc};
 use axum::{
     body::{to_bytes, Body},
     extract::{Query, State},
-    http::{header::*, HeaderMap, HeaderValue, Method, StatusCode},
+    http::{header::*, HeaderMap, HeaderName, Method, StatusCode},
     response::Response,
 };
 use futures_util::StreamExt;
@@ -12,7 +12,9 @@ use tracing::{debug, warn};
 use crate::{
     cache::Entry,
     state::{add, App},
-    upstream::{canonical_key, enc_seg, fetch, fetch_and_store, parse_query, read_capped, upstream_url},
+    upstream::{
+        canonical_key, enc_seg, fetch, fetch_and_store, parse_query, read_capped, upstream_url,
+    },
 };
 
 type Err = anyhow::Error;
@@ -38,24 +40,26 @@ fn policy(action: &str) -> Policy {
 // ---------------------------------------------------------------- API entry
 
 pub async fn player_api(State(app): State<App>, req: axum::extract::Request) -> Response {
-    wrap(&app, api_inner(app, req, "player_api.php").await)
+    wrap(api_inner(app, req, "player_api.php").await)
 }
 
 pub async fn xmltv(State(app): State<App>, req: axum::extract::Request) -> Response {
-    wrap(&app, api_inner(app, req, "xmltv.php").await)
+    wrap(api_inner(app, req, "xmltv.php").await)
 }
 
 pub async fn get_php(State(app): State<App>, req: axum::extract::Request) -> Response {
-    wrap(&app, api_inner(app, req, "get.php").await)
+    wrap(api_inner(app, req, "get.php").await)
 }
 
-fn wrap(app: &App, r: Result<Response, Err>) -> Response {
+fn wrap(r: Result<Response, Err>) -> Response {
     match r {
         Ok(resp) => resp,
         Err(e) => {
             warn!("request failed: {e:#}");
-            add(&app.stats.refresh_fail, 0);
-            json(StatusCode::BAD_GATEWAY, format!("{{\"error\":{:?}}}", e.to_string()))
+            json(
+                StatusCode::BAD_GATEWAY,
+                format!("{{\"error\":{:?}}}", e.to_string()),
+            )
         }
     }
 }
@@ -257,7 +261,10 @@ fn serve_entry(
     cache: &str,
 ) -> Response {
     let cc = format!("public, max-age={}", app.cfg.cache.client_max_age_secs);
-    let inm = headers.get(IF_NONE_MATCH).and_then(|v| v.to_str().ok()).unwrap_or("");
+    let inm = headers
+        .get(IF_NONE_MATCH)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
     if etag_matches(inm, &e.etag) {
         return Response::builder()
             .status(StatusCode::NOT_MODIFIED)
@@ -332,14 +339,20 @@ pub async fn stream_fallback(State(app): State<App>, req: axum::extract::Request
     let needs_creds = !matches!(prefix.as_str(), "picon" | "images");
     let swapped = swap_creds(&mut segs, &app);
     if needs_creds && !swapped {
-        return json(StatusCode::UNAUTHORIZED, r#"{"error":"invalid credentials"}"#.into());
+        return json(
+            StatusCode::UNAUTHORIZED,
+            r#"{"error":"invalid credentials"}"#.into(),
+        );
     }
 
     let permit = match app.permits.clone().try_acquire_owned() {
         Ok(p) => p,
         Err(_) => {
             add(&app.stats.stream_rejected, 1);
-            return json(StatusCode::SERVICE_UNAVAILABLE, r#"{"error":"too many concurrent streams"}"#.into());
+            return json(
+                StatusCode::SERVICE_UNAVAILABLE,
+                r#"{"error":"too many concurrent streams"}"#.into(),
+            );
         }
     };
 
@@ -368,7 +381,13 @@ pub async fn stream_fallback(State(app): State<App>, req: axum::extract::Request
         reqwest::Method::GET
     };
     let mut up = app.stream.request(method, &url);
-    for h in [RANGE, IF_RANGE, USER_AGENT, ACCEPT, HeaderName::from_static("icy-metadata")] {
+    for h in [
+        RANGE,
+        IF_RANGE,
+        USER_AGENT,
+        ACCEPT,
+        HeaderName::from_static("icy-metadata"),
+    ] {
         if let Some(v) = parts.headers.get(&h) {
             up = up.header(h, v);
         }
@@ -378,7 +397,10 @@ pub async fn stream_fallback(State(app): State<App>, req: axum::extract::Request
         Ok(r) => r,
         Err(e) => {
             warn!("stream upstream error: {e}");
-            return json(StatusCode::BAD_GATEWAY, r#"{"error":"upstream stream failed"}"#.into());
+            return json(
+                StatusCode::BAD_GATEWAY,
+                r#"{"error":"upstream stream failed"}"#.into(),
+            );
         }
     };
 
@@ -424,8 +446,14 @@ fn swap_creds(segs: &mut [String], app: &App) -> bool {
 fn hop_by_hop(k: &HeaderName) -> bool {
     matches!(
         k.as_str(),
-        "connection" | "keep-alive" | "proxy-authenticate" | "proxy-authorization"
-            | "te" | "trailer" | "transfer-encoding" | "upgrade"
+        "connection"
+            | "keep-alive"
+            | "proxy-authenticate"
+            | "proxy-authorization"
+            | "te"
+            | "trailer"
+            | "transfer-encoding"
+            | "upgrade"
     )
 }
 
@@ -436,7 +464,11 @@ pub async fn healthz(State(app): State<App>) -> Response {
     json(StatusCode::OK, format!(r#"{{"status":"ok","entries":{n}}}"#))
 }
 
-pub async fn admin_status(State(app): State<App>, headers: HeaderMap, Query(q): Query<std::collections::BTreeMap<String, String>>) -> Response {
+pub async fn admin_status(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Query(q): Query<std::collections::BTreeMap<String, String>>,
+) -> Response {
     let qs = serde_urlencoded::to_string(&q).unwrap_or_default();
     if !app.check_token(&headers, &qs) {
         return json(StatusCode::FORBIDDEN, r#"{"error":"bad token"}"#.into());
@@ -456,13 +488,20 @@ pub async fn admin_status(State(app): State<App>, headers: HeaderMap, Query(q): 
     json(StatusCode::OK, serde_json::to_string(&items).unwrap())
 }
 
-pub async fn admin_refresh(State(app): State<App>, headers: HeaderMap, Query(q): Query<std::collections::BTreeMap<String, String>>) -> Response {
+pub async fn admin_refresh(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Query(q): Query<std::collections::BTreeMap<String, String>>,
+) -> Response {
     let qs = serde_urlencoded::to_string(&q).unwrap_or_default();
     if !app.check_token(&headers, &qs) {
         return json(StatusCode::FORBIDDEN, r#"{"error":"bad token"}"#.into());
     }
     let only = q.get("key").cloned();
-    let wait = q.get("wait").map(|v| v == "true" || v == "1").unwrap_or(false);
+    let wait = q
+        .get("wait")
+        .map(|v| v == "true" || v == "1")
+        .unwrap_or(false);
     let a = app.clone();
     let task = async move {
         match only {
@@ -475,7 +514,10 @@ pub async fn admin_refresh(State(app): State<App>, headers: HeaderMap, Query(q):
     };
     if wait {
         let (ok, fail) = task.await;
-        json(StatusCode::OK, format!(r#"{{"refreshed":{ok},"failed":{fail}}}"#))
+        json(
+            StatusCode::OK,
+            format!(r#"{{"refreshed":{ok},"failed":{fail}}}"#),
+        )
     } else {
         tokio::spawn(task);
         json(StatusCode::ACCEPTED, r#"{"status":"refresh started"}"#.into())
@@ -519,10 +561,4 @@ pub async fn metrics(State(app): State<App>) -> Response {
         .header(CONTENT_TYPE, "text/plain; version=0.0.4")
         .body(Body::from(out))
         .unwrap()
-}
-
-// Re-exported so `HeaderValue` stays used if you extend the handlers.
-#[allow(dead_code)]
-fn _hv(s: &str) -> Option<HeaderValue> {
-    HeaderValue::from_str(s).ok()
 }
