@@ -3,16 +3,11 @@ use std::{
     path::{Path, PathBuf},
     time::Duration,
 };
-
 use anyhow::{bail, Context, Result};
 use serde::Deserialize;
 
-/// Configuration file name, looked up next to the executable.
 pub const CONFIG_FILE: &str = "iptv.toml";
-
-/// Starter config written by `--init`. Compiled into the binary so a downloaded
-/// release tarball needs nothing but the executable to bootstrap itself.
-pub const TEMPLATE: &str = include_str!("../iptv.example.toml");
+pub const TEMPLATE: &str = include_str!("../config.example.toml");
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
