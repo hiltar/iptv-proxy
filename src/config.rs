@@ -1,9 +1,18 @@
-use std::{net::SocketAddr, path::{Path, PathBuf}, time::Duration};
+use std::{
+    net::SocketAddr,
+    path::{Path, PathBuf},
+    time::Duration,
+};
+
 use anyhow::{bail, Context, Result};
 use serde::Deserialize;
 
+/// Configuration file name, looked up next to the executable.
 pub const CONFIG_FILE: &str = "iptv.toml";
-pub const TEMPLATE: &str = include_str!("../config.example.toml");
+
+/// Starter config written by `--init`. Compiled into the binary so a downloaded
+/// release tarball needs nothing but the executable to bootstrap itself.
+pub const TEMPLATE: &str = include_str!("../iptv.example.toml");
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
@@ -33,8 +42,9 @@ pub struct Upstream {
     pub insecure_tls: bool,
 }
 
+/// A local account. Both fields are mandatory — no `#[serde(default)]` here,
+/// a half-specified user is a config error, not something to default to "".
 #[derive(Debug, Clone, Deserialize)]
-#[serde(default)]
 pub struct User {
     pub username: String,
     pub password: String,
@@ -65,7 +75,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             listen: "0.0.0.0:8080".parse().unwrap(),
-            user_agent: "xtream-cache/0.1".into(),
+            user_agent: "iptv-proxy/0.1".into(),
             admin_token: None,
             allow_upstream_credentials: false,
             rewrite_server_info: true,
@@ -89,7 +99,7 @@ impl Default for Config {
             ]),
             users: vec![],
             upstream: Upstream::default(),
-            cache: dir: PathBuf::from("cache"),
+            cache: CacheCfg::default(),
         }
     }
 }
@@ -108,7 +118,7 @@ impl Default for Upstream {
 impl Default for CacheCfg {
     fn default() -> Self {
         Self {
-            dir: PathBuf::from("./cache"),
+            dir: PathBuf::from("cache"),
             catalog_ttl_secs: 86_400,
             short_ttl_secs: 900,
             short_max_entries: 4096,
@@ -142,10 +152,10 @@ impl CacheCfg {
             .refresh_at
             .split_once(':')
             .context("refresh_at must be HH:MM")?;
-        let h: u8 = h.trim().parse().context("bad hour")?;
-        let m: u8 = m.trim().parse().context("bad minute")?;
+        let h: u8 = h.trim().parse().context("bad hour in refresh_at")?;
+        let m: u8 = m.trim().parse().context("bad minute in refresh_at")?;
         if h > 23 || m > 59 {
-            bail!("refresh_at out of range");
+            bail!("refresh_at out of range: {}", self.refresh_at);
         }
         Ok((h, m))
     }
@@ -169,6 +179,9 @@ impl Config {
         Ok(cfg)
     }
 
+    /// Relative paths in the config are anchored to the config file's directory,
+    /// not the process working directory. Keeps a binary + iptv.toml + cache/
+    /// folder portable regardless of how it is launched.
     fn resolve_paths(&mut self, config_path: &Path) {
         if self.cache.dir.is_relative() {
             let base = config_path
