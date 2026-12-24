@@ -95,9 +95,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$ZIG" = "true" ]; then
-            cargo zigbuild --release --locked --target "$TARGET"
+            cargo zigbuild --release --target "$TARGET"
           else
-            cargo build --release --locked --target "$TARGET"
+            cargo build --release --target "$TARGET"
           fi
 
       - name: Package tarball
