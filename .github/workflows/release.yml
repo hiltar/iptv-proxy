@@ -95,7 +95,7 @@ jobs:
           set -euo pipefail
           mkdir -p dist stage
           cp "target/$TARGET/release/$BINARY" stage/
-          cp iptv.example.toml README.md stage/
+          cp config.example.toml README.md stage/
           [ -f LICENSE ] && cp LICENSE stage/ || true
           tar -czf "dist/$BINARY-$TAG-$TARGET.tar.gz" -C stage .
           ls -lh dist
