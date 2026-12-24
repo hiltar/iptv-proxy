@@ -85,7 +85,7 @@ jobs:
         run: |
           set -euo pipefail
           zig version
-          cargo zigbuild --release --locked --target "$TARGET"
+          cargo zigbuild --release --target "$TARGET"
 
       - name: Package tarball
         env:
