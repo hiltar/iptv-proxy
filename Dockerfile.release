@@ -1,0 +1,12 @@
+FROM alpine:3.25
+ARG TARGETARCH
+RUN apk add --no-cache ca-certificates tzdata \
+ && adduser -D -u 10001 app
+WORKDIR /app
+COPY dist/raw-linux-${TARGETARCH}/iptv-proxy /app/iptv-proxy
+RUN chmod +x /app/iptv-proxy && mkdir -p /app/cache && chown -R app:app /app
+USER app
+VOLUME /app/cache
+EXPOSE 8080
+ENV RUST_LOG=info
+ENTRYPOINT ["/app/iptv-proxy"]

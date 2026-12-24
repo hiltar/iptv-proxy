@@ -1,0 +1,5 @@
+.git
+target
+cache
+iptv.toml
+*.tar.gz

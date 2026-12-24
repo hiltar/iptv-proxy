@@ -1,0 +1,54 @@
+# iptv-proxy configuration.
+# Place this file next to the xtream-cache binary as `iptv.toml`.
+# Relative paths below are resolved against this file's directory.
+
+listen = "0.0.0.0:8080"
+user_agent = "iptv-proxy/0.1"
+admin_token = "change-me"
+
+# Accept the real provider credentials in addition to the local ones below.
+allow_upstream_credentials = false
+
+# Patch server_info.url/port in the handshake so clients build playback URLs
+# pointing at this proxy. Recommended.
+rewrite_server_info = true
+# public_base_url = "http://iptv-cache.lan:8080"   # defaults to the Host header
+
+# 0 = unlimited. Set to your provider's max_connections for a hard cap.
+max_concurrent_streams = 0
+
+# Live TV only? Uncomment to return [] instantly and never download VOD catalogs.
+# disabled_actions = ["get_vod_streams", "get_series", "get_vod_categories", "get_series_categories"]
+
+# Local accounts. Must be URL-safe: [A-Za-z0-9-._~]
+[[users]]
+username = "fredtv"
+password = "lanpass1"
+
+[[users]]
+username = "phone"
+password = "lanpass2"
+
+[upstream]
+base_url = "http://provider.example.tld:8080"
+username = "REALUSER"
+password = "REALPASS"
+insecure_tls = false
+
+[cache]
+dir = "cache"                   # relative to this file
+catalog_ttl_secs = 86400        # 24 h
+short_ttl_secs = 900            # get_vod_info / get_short_epg etc.
+short_max_entries = 4096
+client_max_age_secs = 300       # Cache-Control sent to the player
+gzip_level = 6
+fetch_timeout_secs = 900
+connect_timeout_secs = 15
+max_body_bytes = 536870912      # 512 MiB
+shrink_guard_ratio = 0.5        # reject payloads <50% of previous size; 0 disables
+refresh_at = "04:15"
+utc_offset_minutes = 60         # refresh_at is interpreted in this offset
+jitter_secs = 600
+prefetch_delay_ms = 1000
+disk_max_age_secs = 604800
+startup_refresh_delay_secs = 3

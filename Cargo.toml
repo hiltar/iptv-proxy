@@ -1,0 +1,32 @@
+[package]
+name = "iptv-proxy"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+publish = false
+
+[dependencies]
+anyhow = "1"
+arc-swap = "1"
+axum = "0.8"
+blake3 = "1"
+bytes = "1"
+dashmap = "6"
+flate2 = "1"
+futures-util = "0.3"
+moka = { version = "0.12", features = ["future"] }
+reqwest = { version = "0.12", default-features = false, features = [
+    "rustls-tls", "gzip", "brotli", "deflate", "stream", "charset",
+] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_urlencoded = "0.7"
+tokio = { version = "1", features = ["full"] }
+toml = "0.8"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
