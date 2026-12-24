@@ -16,6 +16,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   BINARY: iptv-proxy
+  ZIG_VERSION: 0.13.0
 
 concurrency:
   group: release-${{ github.event.release.tag_name || inputs.tag }}
@@ -42,26 +43,16 @@ jobs:
   build:
     needs: meta
     name: build ${{ matrix.target }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
           - target: x86_64-unknown-linux-musl
-            os: ubuntu-latest
-            zig: true
             arch: amd64
           - target: aarch64-unknown-linux-musl
-            os: ubuntu-latest
-            zig: true
             arch: arm64
-          - target: aarch64-apple-darwin
-            os: macos-14
-            zig: false
-          - target: x86_64-apple-darwin
-            os: macos-14
-            zig: false
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,32 +67,27 @@ jobs:
           key: ${{ matrix.target }}
 
       - name: Install zig
-        if: matrix.zig
         run: |
-          python3 -m pip install --user ziglang==0.13.0
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          set -euo pipefail
+          dir="zig-linux-x86_64-${ZIG_VERSION}"
+          curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/${dir}.tar.xz" \
+            | tar -xJ -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$dir" >> "$GITHUB_PATH"
 
       - name: Install cargo-zigbuild
-        if: matrix.zig
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-zigbuild
 
       - name: Build
-        shell: bash
         env:
           TARGET: ${{ matrix.target }}
-          ZIG: ${{ matrix.zig }}
         run: |
           set -euo pipefail
-          if [ "$ZIG" = "true" ]; then
-            cargo zigbuild --release --target "$TARGET"
-          else
-            cargo build --release --target "$TARGET"
-          fi
+          zig version
+          cargo zigbuild --release --locked --target "$TARGET"
 
       - name: Package tarball
-        shell: bash
         env:
           TAG: ${{ needs.meta.outputs.tag }}
           TARGET: ${{ matrix.target }}
@@ -123,7 +109,6 @@ jobs:
 
       # Raw static binaries reused by the image job.
       - uses: actions/upload-artifact@v4
-        if: matrix.arch != ''
         with:
           name: raw-linux-${{ matrix.arch }}
           path: target/${{ matrix.target }}/release/${{ env.BINARY }}
@@ -147,10 +132,10 @@ jobs:
       - name: Verify binaries
         run: |
           set -euo pipefail
-          test -f dist/raw-linux-amd64/iptv-proxy
-          test -f dist/raw-linux-arm64/iptv-proxy
-          chmod +x dist/raw-linux-*/iptv-proxy
-          file dist/raw-linux-*/iptv-proxy
+          test -f "dist/raw-linux-amd64/$BINARY"
+          test -f "dist/raw-linux-arm64/$BINARY"
+          chmod +x dist/raw-linux-*/"$BINARY"
+          file dist/raw-linux-*/"$BINARY"
 
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
