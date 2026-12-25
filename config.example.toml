@@ -9,7 +9,7 @@ allow_upstream_credentials = false
 rewrite_server_info = true
 # public_base_url = "http://iptv-cache.lan:8080"   # defaults to the Host header
 max_concurrent_streams = 0
-# disabled_actions = ["get_vod_streams", "get_series", "get_live_streams", "get_vod_categories", "get_series_categories", "get_vod_categories"]
+# disabled_actions = ["get_vod_streams", "get_series", "get_live_streams", "get_vod_categories", "get_series_categories", "get_live_categories"]
 
 # Local accounts. Must be URL-safe: [A-Za-z0-9-._~]
 [[users]]
