@@ -85,7 +85,13 @@ jobs:
         run: |
           set -euo pipefail
           zig version
-          cargo zigbuild --release --target "$TARGET"
+          LOCK=""
+          if [ -f Cargo.lock ]; then
+            LOCK="--locked"
+          else
+            echo "::warning::Cargo.lock not committed — building unlocked (not reproducible)"
+          fi
+          cargo zigbuild --release $LOCK --target "$TARGET"
 
       - name: Package tarball
         env:
@@ -129,13 +135,20 @@ jobs:
           pattern: raw-linux-*
           path: dist
 
-      - name: Verify binaries
+      - name: Verify binaries and build context
         run: |
           set -euo pipefail
+          ls -laR dist
           test -f "dist/raw-linux-amd64/$BINARY"
           test -f "dist/raw-linux-arm64/$BINARY"
           chmod +x dist/raw-linux-*/"$BINARY"
           file dist/raw-linux-*/"$BINARY"
+          echo "--- .dockerignore ---"
+          cat .dockerignore || true
+          if grep -qE '^[[:space:]]*/?dist/?[[:space:]]*$' .dockerignore 2>/dev/null; then
+            echo "::error::.dockerignore excludes dist/ — Dockerfile.release COPY will fail"
+            exit 1
+          fi
 
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
@@ -150,6 +163,8 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ needs.meta.outputs.image }}
+          flavor: |
+            latest=false
           tags: |
             type=semver,pattern={{version}},value=${{ needs.meta.outputs.tag }}
             type=semver,pattern={{major}}.{{minor}},value=${{ needs.meta.outputs.tag }}
