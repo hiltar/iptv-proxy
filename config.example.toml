@@ -5,20 +5,11 @@
 listen = "0.0.0.0:8080"
 user_agent = "iptv-proxy/0.1"
 admin_token = "change-me"
-
-# Accept the real provider credentials in addition to the local ones below.
 allow_upstream_credentials = false
-
-# Patch server_info.url/port in the handshake so clients build playback URLs
-# pointing at this proxy. Recommended.
 rewrite_server_info = true
 # public_base_url = "http://iptv-cache.lan:8080"   # defaults to the Host header
-
-# 0 = unlimited. Set to your provider's max_connections for a hard cap.
 max_concurrent_streams = 0
-
-# Live TV only? Uncomment to return [] instantly and never download VOD catalogs.
-# disabled_actions = ["get_vod_streams", "get_series", "get_vod_categories", "get_series_categories"]
+# disabled_actions = ["get_vod_streams", "get_series", "get_live_streams", "get_vod_categories", "get_series_categories", "get_vod_categories"]
 
 # Local accounts. Must be URL-safe: [A-Za-z0-9-._~]
 [[users]]
