@@ -1,5 +1,4 @@
 /target
 /cache
-/dist
 /stage
 /iptv.toml          # contains credentials — never commit
