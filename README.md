@@ -92,8 +92,8 @@ sha256sum -c SHA256SUMS --ignore-missing
 
 ```bash
 mkdir -p ~/iptv && cd ~/iptv
-docker run --rm ghcr.io/YOU/iptv-proxy:latest --init > /dev/null  # or copy the example
-cp iptv.example.toml iptv.toml && $EDITOR iptv.toml
+docker run --rm ghcr.io/hiltar/iptv-proxy:latest --init > /dev/null  # or copy the example
+cp config.example.toml iptv.toml && $EDITOR iptv.toml
 
 docker run -d --name iptv-proxy --restart unless-stopped \
   -p 8080:8080 \
@@ -112,7 +112,7 @@ cargo build --release --locked
 ./target/release/iptv-proxy --init
 ```
 
-`iptv.example.toml` must be present at build time — it is embedded into the
+`config.example.toml` must be present at build time — it is embedded into the
 binary via `include_str!` to power `--init`.
 
 ## Configuration
